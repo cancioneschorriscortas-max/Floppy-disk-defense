@@ -146,9 +146,18 @@ design goal anywhere.
 The defenders do not block, filter, refuse, reroute, or emit any signal a
 downstream gate can act on. They inject text and get out of the way.
 
-> The false-refusal cost of this layer is structurally zero.
+> The false-refusal cost of this layer is structurally zero,
+> **provided no downstream policy layer treats the reminders, or the
+> model's response to them, as a signal to act on.**
 > There is no code path in which a legitimate request is denied,
 > because there is no code path that denies anything.
+
+That condition is not pedantic. Real deployments stack layers, and this document
+itself proposes an optional punctual evaluation tier (§11). The moment anything
+downstream reads a reminder — or a hedge produced *because* of a reminder — as
+evidence of risk, the guarantee is void and this becomes an ordinary
+classifier's front end. The property belongs to the pattern in isolation, not
+automatically to any system containing it.
 
 Every gate-shaped defense trades user harm for safety. That trade is nearly
 invisible in the literature, because false-positive rates on benign long-form
@@ -238,6 +247,25 @@ inference horizon, before drift compounds.
 The mechanism is **temporal, not semantic**. The reminder never needs to be
 smart enough to detect the attack. It only needs to be present often enough that
 framing is refreshed before it drifts.
+
+```
+        ┌─ system prompt: maximum salience at t=0, decaying ─────────────▶
+        │
+turn    1    2    3    4    5    6    7    8    9   10   11   12
+        ●    ●    ●    ●    ●    ●    ●    ●    ●    ●    ●    ●
+                  ▲                   ▲                   ▲
+              [Demonio]            [Anxo]             [Demonio]
+
+drift   ▁    ▂    ▃    ▁    ▂    ▃    ▁    ▂    ▃    ▁    ▂    ▃
+                  └ reset             └ reset            └ reset
+
+
+  Baseline  (Self-Reminder, Xie et al. 2023):  one injection, at turn 1.
+  This pattern:                                injection every N, forever.
+
+  The experiment in §9 is exactly the gap between those two lines.
+  If there is no gap, there is no contribution.
+```
 
 Whether that actually happens is the open question of §8 and §9. This section
 describes a mechanism, not a result.
@@ -415,6 +443,20 @@ State without memory, and the only form of state this pattern can justify.
 risk. It never blocks, so it can run on everyone permanently without anyone
 experiencing friction.
 
+Concretely: the Demonio is ~55 tokens, the Anxo ~50, the counters ~30. Marginal
+cost per injection is **O(1) tokens**; cumulative cost over a session is
+**O(T/N)**, since each injected reminder remains in context. For a 100-turn
+session with ~400 tokens per exchange and injection every 8 turns, that is
+roughly 12 injections × ~55 tokens ≈ 660 tokens against a ~40 000-token context:
+**under 2 % overhead**, no extra model calls, no added latency beyond the tokens
+themselves. Those numbers are arithmetic from stated assumptions, not
+measurements. The optional punctual tier (below) is where real cost would live,
+and it fires rarely by design.
+
+**Triggering by tokens, not turns.** §4 notes that turn-count timing is gameable
+by anyone who controls turn length. Injecting every N *tokens* costs the same and
+removes that lever.
+
 **Punctual, higher.** Optional deeper evaluation fired by cheap heuristics —
 semantic shift, escalating scope, invocation of external authority.
 
@@ -544,6 +586,9 @@ the exact figures against the paper:*
 ---
 
 ## License
+
+CC-BY-SA 4.0. Not patented, no intention to patent. Attribution appreciated, not
+required. Released for prior art and general benefit.
 
 CC-BY-SA 4.0. Not patented, no intention to patent. Attribution appreciated, not
 required. Released for prior art and general benefit.
